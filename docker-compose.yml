@@ -1,0 +1,250 @@
+name: spring-talk-demo
+
+# Step 0 starts only the services below.
+# Later demo steps will add compose profiles: eureka, loadbalance, gateway, config, resilience, observability.
+
+services:
+  eureka-server:
+    profiles: ["eureka", "loadbalance", "gateway", "config", "resilience", "observability"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: eureka-server
+    image: spring-talk-demo/eureka-server:local
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    environment:
+      SERVER_PORT: 8761
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 25s
+    networks:
+      - demo
+
+  config-server:
+    profiles: ["config", "resilience", "observability"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: config-server
+    image: spring-talk-demo/config-server:local
+    container_name: config-server
+    ports:
+      - "8888:8888"
+    environment:
+      SERVER_PORT: 8888
+      SPRING_PROFILES_ACTIVE: native
+      DEMO_INSTANCE_ID: config-1
+      CONFIG_REPO: file:/config-repo
+      EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+    volumes:
+      - ./config-repo:/config-repo:ro
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 25s
+    networks:
+      - demo
+
+  api-gateway:
+    profiles: ["gateway", "config", "resilience", "observability"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: api-gateway
+    image: spring-talk-demo/api-gateway:local
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      SERVER_PORT: 8080
+      DEMO_INSTANCE_ID: gateway-1
+      SPRING_PROFILES_ACTIVE: ${GATEWAY_PROFILES_ACTIVE:-}
+      EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      CONFIG_URI: ${CONFIG_URI:-http://config-server:8888}
+      ZIPKIN_URI: ${ZIPKIN_URI:-http://zipkin:9411/api/v2/spans}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+        required: false
+      config-server:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 25s
+    networks:
+      - demo
+
+  catalog-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: catalog-service
+    image: spring-talk-demo/catalog-service:local
+    container_name: catalog-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-plain}
+      SERVER_PORT: 8081
+      DEMO_INSTANCE_ID: catalog-1
+      CATALOG_DELAY_MS: ${CATALOG_DELAY_MS:-0}
+      EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      CONFIG_URI: ${CONFIG_URI:-http://config-server:8888}
+      ZIPKIN_URI: ${ZIPKIN_URI:-http://zipkin:9411/api/v2/spans}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+        required: false
+      config-server:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 25s
+    networks:
+      - demo
+
+  catalog-service-2:
+    profiles: ["loadbalance", "gateway", "config", "resilience", "observability"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: catalog-service
+    image: spring-talk-demo/catalog-service:local
+    container_name: catalog-service-2
+    ports:
+      - "8091:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-eureka}
+      SERVER_PORT: 8081
+      DEMO_INSTANCE_ID: catalog-2
+      CATALOG_DELAY_MS: ${CATALOG_DELAY_MS:-0}
+      EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      CONFIG_URI: ${CONFIG_URI:-http://config-server:8888}
+      ZIPKIN_URI: ${ZIPKIN_URI:-http://zipkin:9411/api/v2/spans}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+        required: false
+      config-server:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 25s
+    networks:
+      - demo
+
+  order-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: order-service
+    image: spring-talk-demo/order-service:local
+    container_name: order-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-plain}
+      SERVER_PORT: 8082
+      DEMO_INSTANCE_ID: order-1
+      CATALOG_BASE_URL: ${CATALOG_BASE_URL:-http://catalog-service:8081}
+      EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      CONFIG_URI: ${CONFIG_URI:-http://config-server:8888}
+      ZIPKIN_URI: ${ZIPKIN_URI:-http://zipkin:9411/api/v2/spans}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+        required: false
+      config-server:
+        condition: service_healthy
+        required: false
+      catalog-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 25s
+    networks:
+      - demo
+
+  zipkin:
+    profiles: ["observability"]
+    image: openzipkin/zipkin:3.4.3
+    container_name: zipkin
+    ports:
+      - "9411:9411"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9411/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    networks:
+      - demo
+
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v3.5.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    networks:
+      - demo
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:12.1.1
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_ADMIN_PASSWORD: demo
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - demo
+
+networks:
+  demo:
+    name: spring-talk-demo

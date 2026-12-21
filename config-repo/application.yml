@@ -1,0 +1,3 @@
+# Shared by every config client.
+demo:
+  config-source: config-server

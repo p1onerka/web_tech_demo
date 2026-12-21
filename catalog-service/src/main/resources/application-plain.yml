@@ -1,0 +1,2 @@
+# Step 0: plain Spring Boot service, no Spring Cloud yet.
+# Later steps will add application-eureka.yml, application-config.yml, etc.

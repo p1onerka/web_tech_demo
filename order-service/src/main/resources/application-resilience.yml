@@ -1,0 +1,38 @@
+spring:
+  cloud:
+    circuitbreaker:
+      resilience4j:
+        enabled: true
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      catalog:
+        registerHealthIndicator: true
+        slidingWindowSize: 5
+        minimumNumberOfCalls: 3
+        failureRateThreshold: 50
+        waitDurationInOpenState: 15s
+        permittedNumberOfCallsInHalfOpenState: 2
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        ignoreExceptions:
+          - demo.order.ProductNotFoundException
+          - demo.order.InsufficientStockException
+          - demo.order.CatalogClientException
+  timelimiter:
+    instances:
+      catalog:
+        timeoutDuration: 1s
+        cancelRunningFuture: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,env,refresh,circuitbreakers,circuitbreakerevents
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true

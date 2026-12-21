@@ -1,0 +1,27 @@
+spring:
+  config:
+    import: "configserver:"
+  cloud:
+    config:
+      enabled: true
+      import-check:
+        enabled: true
+      uri: ${CONFIG_URI:http://localhost:8888}
+      fail-fast: true
+      retry:
+        enabled: true
+        max-attempts: 12
+        initial-interval: 1000
+        max-interval: 2000
+        multiplier: 1.2
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway,env,refresh
+  endpoint:
+    env:
+      show-values: always
+    refresh:
+      access: unrestricted

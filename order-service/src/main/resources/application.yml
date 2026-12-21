@@ -1,0 +1,75 @@
+spring:
+  application:
+    name: order-service
+  profiles:
+    default: plain
+  cloud:
+    discovery:
+      enabled: false
+    config:
+      enabled: false
+      import-check:
+        enabled: false
+    circuitbreaker:
+      resilience4j:
+        enabled: false
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 3s
+
+server:
+  port: 8082
+
+demo:
+  instance-id: ${DEMO_INSTANCE_ID:order-${server.port}}
+  config-source: local
+  message: loaded from local application.yml
+  catalog:
+    # Step 0: hardcoded address. Later profiles will switch this to the service name.
+    base-url: ${CATALOG_BASE_URL:http://localhost:8081}
+    service-id: catalog-service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+  tracing:
+    sampling:
+      probability: 0.0
+    export:
+      enabled: false
+      zipkin:
+        enabled: false
+  prometheus:
+    metrics:
+      export:
+        enabled: false
+
+info:
+  app:
+    name: ${spring.application.name}
+    catalog-base-url: ${demo.catalog.base-url}
+    profile: ${spring.profiles.active:${spring.profiles.default}}
+    config-source: ${demo.config-source}
+    message: ${demo.message}
+
+eureka:
+  client:
+    enabled: false
+  instance:
+    prefer-ip-address: true
+    instance-id: ${demo.instance-id}
+
+logging:
+  pattern:
+    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "
+  include-application-name: false

@@ -1,0 +1,30 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: api-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api-gateway:8080"]
+        labels:
+          application: api-gateway
+
+  - job_name: order-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["order-service:8082"]
+        labels:
+          application: order-service
+
+  - job_name: catalog-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["catalog-service:8081"]
+        labels:
+          application: catalog-service
+          instance_id: catalog-1
+      - targets: ["catalog-service-2:8081"]
+        labels:
+          application: catalog-service
+          instance_id: catalog-2

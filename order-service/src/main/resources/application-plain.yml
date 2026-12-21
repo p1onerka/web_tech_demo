@@ -1,0 +1,5 @@
+# Step 0: order-service talks to catalog-service by a fixed URL.
+# Later steps will add application-eureka.yml and resolve catalog-service by name.
+demo:
+  catalog:
+    base-url: ${CATALOG_BASE_URL:http://localhost:8081}

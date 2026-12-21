@@ -1,0 +1,9 @@
+.git/
+.idea/
+*.iml
+.vscode/
+**/.DS_Store
+README.md
+**/src/
+**/pom.xml
+pom.xml

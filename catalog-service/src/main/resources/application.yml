@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: catalog-service
+  profiles:
+    default: plain
+  cloud:
+    discovery:
+      enabled: false
+    config:
+      enabled: false
+      import-check:
+        enabled: false
+
+server:
+  port: 8081
+
+demo:
+  instance-id: ${DEMO_INSTANCE_ID:catalog-${server.port}}
+  delay-ms: ${CATALOG_DELAY_MS:0}
+  config-source: local
+  message: loaded from local application.yml
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+  tracing:
+    sampling:
+      probability: 0.0
+    export:
+      enabled: false
+      zipkin:
+        enabled: false
+  prometheus:
+    metrics:
+      export:
+        enabled: false
+
+info:
+  app:
+    name: ${spring.application.name}
+    instance-id: ${demo.instance-id}
+    profile: ${spring.profiles.active:${spring.profiles.default}}
+    config-source: ${demo.config-source}
+    message: ${demo.message}
+
+eureka:
+  client:
+    enabled: false
+  instance:
+    prefer-ip-address: true
+    instance-id: ${demo.instance-id}
+
+logging:
+  pattern:
+    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "
+  include-application-name: false
